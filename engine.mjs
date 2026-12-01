@@ -46,9 +46,11 @@ export function needsRecallRetry(questions,index){const q=questions[index];retur
 export function tableUnlocked(p,a){const i=ORDER.indexOf(a);return i===0||Object.values(p.facts).some(f=>f.a===a)||i>0&&tableReady(p,ORDER[i-1]);}
 export function itemUnlocked(p,item){return p.inventory.includes(item.id)||!item.requires||tableReady(p,item.requires);}
 export function dueFacts(p,now=new Date()){const today=dayKey(now);return Object.values(p.facts).filter(f=>f.lastRecallCorrect===false||f.successDays.length&&f.due<=today);}
+function lastTableIndex(p,a){for(let i=p.events.length-1;i>=0;i--)if(p.events[i].a===a)return i;return -1;}
 export function journey(p,now=new Date()){
  const total=TABLES.map(a=>tableSummary(p,a)),due=dueFacts(p,now),unlocked=ORDER.filter(a=>tableUnlocked(p,a));
- const next=due.find(f=>tableUnlocked(p,f.a))?.a??unlocked.find(a=>!tableReady(p,a))??unlocked[0];
+ const oldest=unlocked.slice().sort((a,b)=>lastTableIndex(p,a)-lastTableIndex(p,b))[0];
+ const next=due.find(f=>tableUnlocked(p,f.a))?.a??unlocked.find(a=>!tableReady(p,a))??unlocked.find(a=>tableSummary(p,a).independent<10)??oldest;
  const tomorrow=Object.values(p.facts).filter(f=>f.due>dayKey(now)).map(f=>f.due).sort()[0]||null;
  return {introduced:total.reduce((s,t)=>s+t.covered,0),independent:total.reduce((s,t)=>s+t.independent,0),retained:total.reduce((s,t)=>s+t.retained,0),beacons:TABLES.filter(a=>tableReady(p,a)).length,due:due.length,next,tomorrow,doneToday:(p.missions||[]).some(m=>m.day===dayKey(now)),unlocked};
 }
