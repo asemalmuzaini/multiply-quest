@@ -1,3 +1,4 @@
+import {EXTRA} from "./quest-strings.mjs";
 export const STRINGS={
   "en": {
     "brand": "Multiply Quest",
@@ -280,3 +281,4 @@ export const STRINGS={
     "stepFinish": "احتفال"
   }
 };
+for(const language of ["en","ar"])Object.assign(STRINGS[language],EXTRA[language]);

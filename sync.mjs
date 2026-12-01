@@ -1,0 +1,37 @@
+import {validateState} from "./engine.mjs";
+export function validCloudConfig(config){
+ if(!config||!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.url||""))return false;
+ const key=config.publishableKey||"";if(key.startsWith("sb_publishable_")&&key.length>25)return true;
+ try{return key.split(".").length===3&&JSON.parse(atob(key.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).role==="anon";}catch{return false;}
+}
+export function privatePayload(state){const out=validateState(state);delete out.pin;return out;}
+export class FamilySync{
+ constructor({storage,fetcher=fetch,now=()=>Date.now(),getState,onChange=()=>{},t=key=>key,uuid=()=>crypto.randomUUID()}){Object.assign(this,{storage,fetcher,now,getState,onChange,t,uuid});this.config=null;this.sessions={};this.refreshing={};this.info={configured:false,busy:false,parent:false,device:null,family:null,reports:[],form:{},notice:"",error:false,syncStatus:"local",invitation:null,recoveryKey:null};this.timer=null;this.syncing=false;}
+ read(key,fallback=null){try{return JSON.parse(this.storage.getItem("mq-family-"+key))??fallback;}catch{return fallback;}}
+ write(key,value){this.storage.setItem("mq-family-"+key,JSON.stringify(value));}
+ update(values={}){Object.assign(this.info,values);this.onChange();}
+ async init(){try{const response=await this.fetcher("./cloud-config.json");const config=await response.json();if(!validCloudConfig(config))return;this.config=config;this.sessions={parent:this.read("parent-session"),device:this.read("device-session")};this.info.device=this.read("device");this.info.configured=true;this.info.syncStatus=this.read("pending")?"pending":this.info.device?"synced":"local";this.onChange();if(this.sessions.parent)await this.refreshFamily();if(this.info.device){if(!this.read("pending"))this.enqueue(this.getState());await this.flush();}}catch{this.update({notice:this.t("cloudProblem"),error:true});}}
+ async request(path,{method="GET",body,token}={}){const headers={apikey:this.config.publishableKey,"Content-Type":"application/json"};if(token)headers.Authorization="Bearer "+token;const response=await this.fetcher(this.config.url+path,{method,headers,cache:"no-store",body:body===undefined?undefined:JSON.stringify(body)});const data=await response.json().catch(()=>null);if(!response.ok){const error=new Error(data?.message||data?.error_description||"Request failed");error.status=response.status;throw error;}return data;}
+ saveSession(kind,data){if(!data?.access_token||!data?.refresh_token)throw Error("No authenticated session");const session={access_token:data.access_token,refresh_token:data.refresh_token,expires_at:data.expires_at||Math.floor(this.now()/1000)+(data.expires_in||3600)};this.sessions[kind]=session;this.write(kind+"-session",session);return session;}
+ async token(kind,{create=false}={}){let session=this.sessions[kind];if(!session){if(!create)throw Error("No session");const data=await this.request("/auth/v1/signup",{method:"POST",body:{data:{app:"multiply-quest",client:kind}}});session=this.saveSession(kind,data);}
+ if(session.expires_at*1000-this.now()>60000)return session.access_token;
+ if(!this.refreshing[kind])this.refreshing[kind]=this.request("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:session.refresh_token}}).then(data=>this.saveSession(kind,data)).finally(()=>{this.refreshing[kind]=null;});
+ return (await this.refreshing[kind]).access_token;}
+ async rpc(name,body,kind="parent",create=false){return this.request("/rest/v1/rpc/"+name,{method:"POST",body,token:await this.token(kind,{create})});}
+ async act(action){if(!this.info.configured||this.info.busy)return;this.update({busy:true,notice:"",error:false});try{const f=this.info.form;
+   if(action==="create"){const family=await this.rpc("mq_create_family",{p_name:f.familyName?.trim()||"Family"},"parent",true);this.info.recoveryKey=family.access_key;await this.refreshFamily();}
+   if(action==="open"){await this.rpc("mq_open_family",{p_key:(f.familyKey||"").replace(/\s/g,"").toLowerCase()},"parent",true);f.familyKey="";await this.refreshFamily();}
+   if(action==="join"){await this.rpc("mq_claim_pairing",{p_code:f.familyCode||"",p_kind:"parent",p_label:"Parent"},"parent",true);f.familyCode="";await this.refreshFamily();}
+   if(action==="refresh")await this.refreshFamily();
+   if(action==="device-code"||action==="parent-code")this.info.invitation=await this.rpc("mq_create_pairing",{p_family:this.info.family.id,p_kind:action==="device-code"?"device":"parent"});
+   if(action==="pair"){const result=await this.rpc("mq_claim_pairing",{p_code:f.deviceCode||"",p_kind:"device",p_label:f.deviceLabel?.trim()||"iPad"},"device",true);this.info.device={id:result.device_id,family_id:result.family_id};this.write("device",this.info.device);this.write("revision",0);f.deviceCode="";this.info.notice=this.t("connectionSaved");this.enqueue(this.getState());await this.flush();}
+   if(action==="sync")await this.flush();
+   if(action==="key-saved")this.info.recoveryKey=null;
+   if(action==="logout"){const session=this.sessions.parent;this.sessions.parent=null;this.storage.removeItem("mq-family-parent-session");this.info.parent=false;this.info.family=null;this.info.recoveryKey=null;this.info.invitation=null;this.info.reports=[];if(session)try{await this.request("/auth/v1/logout",{method:"POST",token:session.access_token});}catch{}}
+ }catch(error){this.info.notice=this.t(error.message.includes("MQ_REVISION_CONFLICT")?"cloudConflicted":"cloudProblem");this.info.error=true;}finally{this.update({busy:false});}}
+ async refreshFamily(){const token=await this.token("parent");const families=await this.request("/rest/v1/mq_families?select=id,name",{token});this.info.family=families[0]||null;this.info.parent=!!this.info.family;
+ if(this.info.family){const devices=await this.request("/rest/v1/mq_devices?select=id,label,family_id&family_id=eq."+encodeURIComponent(this.info.family.id),{token});const reports=await this.request("/rest/v1/mq_progress?select=device_id,revision,payload,updated_at",{token});this.info.reports=reports.filter(r=>devices.some(d=>d.id===r.device_id)).map(r=>({...r,label:devices.find(d=>d.id===r.device_id).label}));}this.onChange();}
+ enqueue(state){if(!this.info.device||!this.info.configured)return;try{const pending={id:this.uuid(),payload:privatePayload(state)};this.write("pending",pending);this.update({syncStatus:"pending"});clearTimeout(this.timer);this.timer=setTimeout(()=>this.flush(),1500);}catch{this.update({syncStatus:"error"});}}
+ async flush(){if(!this.info.configured||!this.info.device||this.syncing)return;const job=this.read("inflight")||this.read("pending");if(!job)return;this.syncing=true;try{if(job.base===undefined)job.base=this.read("revision",0);this.write("inflight",job);const result=await this.rpc("mq_sync_progress",{p_payload:job.payload,p_change:job.id,p_base:job.base},"device");this.write("revision",result.revision);this.storage.removeItem("mq-family-inflight");if(this.read("pending")?.id===job.id)this.storage.removeItem("mq-family-pending");this.update({syncStatus:this.read("pending")?"pending":"synced"});}catch(error){this.update({syncStatus:error.message.includes("MQ_REVISION_CONFLICT")?"conflict":"error"});}finally{this.syncing=false;}if(this.info.syncStatus==="pending")return this.flush();}
+ download(deviceId){const row=this.info.reports.find(r=>r.device_id===deviceId);if(!row)throw Error("No backup");const state=validateState({...row.payload,pin:null});return state;}
+}

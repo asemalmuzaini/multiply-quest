@@ -1,10 +1,10 @@
 # Multiply Quest
 
-English and Arabic multiplication adventures for iPad. This family pilot teaches tables 2 and 3 through equal groups, recall and practical examples, with local profiles, earned rewards and parent progress.
+English and Arabic multiplication adventures for iPad. Light nine table beacons (2-10), complete short mixed quests and build a permanent island village. Includes equal groups, memory returns, practical stories and honest independent/later-day progress.
 
 Open the published GitHub Pages URL in Safari, use Share > Add to Home Screen, and enable Open as Web App when offered. Wait for the offline-ready message before testing a launch with Wi-Fi off. No ChatGPT or GitHub login is built into the game.
 
-Progress stays in local browser storage. Manual JSON backup/restore is available in Parents. The parent PIN is a local convenience gate. Cloud backup, cross-device sync and tables 4-10 are future work.
+Progress saves locally first. Manual JSON backup/restore is available in Parents. The local PIN is a convenience gate. Optional private family sync is available only after the parent service is configured and an iPad is explicitly paired. Family reports are never stored in this public repository. When cloud-config.json is blank, online family tracking is not active.
 
 This package contains application code only, with no child records, exported backups, parent PINs, credentials or private project notes.
 

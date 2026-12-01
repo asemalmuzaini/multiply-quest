@@ -9,15 +9,15 @@
   "theme_color": "#5144d9",
   "icons": [
     {
-      "src": "./icon-192.png",
-      "purpose": "any",
       "sizes": "192x192",
+      "purpose": "any",
+      "src": "./icon-192.png",
       "type": "image/png"
     },
     {
-      "src": "./icon-512.png",
-      "purpose": "any maskable",
       "sizes": "512x512",
+      "purpose": "any maskable",
+      "src": "./icon-512.png",
       "type": "image/png"
     }
   ]
