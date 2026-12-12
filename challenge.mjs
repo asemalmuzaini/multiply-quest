@@ -3,6 +3,7 @@ const types = ['product', 'factor', 'divide', 'story', 'repair', 'sum', 'differe
 const day = now => [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
 const integer = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
 export function challengeExpected(q) {
+  if (q?.theme!==undefined&&!['sky','rescue','space','bridge'].includes(q.theme)) throw Error('Invalid mission theme');
   if (!q || !types.includes(q.type) || !integer(q.a, 2, 10) || !integer(q.b, 1, 10)) throw Error('Invalid challenge');
   if (q.type === 'factor' || q.type === 'divide') return q.b;
   if (q.type === 'story') {
@@ -18,7 +19,7 @@ export function challengeExpected(q) {
   if (q.type === 'repair' && (!integer(q.claim, 0, 110) || q.claim === q.a * q.b)) throw Error('Invalid robot claim');
   return q.a * q.b;
 }
-const fields = q => Object.fromEntries(['type', 'a', 'b', 'c', 'd', 'extra', 'claim'].filter(k => q[k] !== undefined).map(k => [k, q[k]]));
+const fields = q => Object.fromEntries(['type', 'a', 'b', 'c', 'd', 'extra', 'claim', 'theme'].filter(k => q[k] !== undefined).map(k => [k, q[k]]));
 export function challengeLevel(p) {
   const rounds = (p.challenge?.rounds || []).filter(round => round.complete !== false), last = rounds.at(-1);
   if (!last) return 7;

@@ -1,4 +1,5 @@
 import {validateChallenge,questionHistory} from "./challenge.mjs";
+import {cleanWorld} from "./world.mjs";
 export const TABLES=[2,3,4,5,6,7,8,9,10],ORDER=[2,10,5,4,8,3,6,9,7],VERSION=1;
 export const ITEMS=[{id:"camp",cost:0},{id:"garden",cost:12},{id:"cabin",cost:24},{id:"windmill",cost:36},{id:"bridge",cost:48,requires:10},{id:"treehouse",cost:65,requires:5},{id:"workshop",cost:80,requires:4},{id:"lighthouse",cost:95,requires:8},{id:"library",cost:110,requires:6},{id:"observatory",cost:130,requires:9},{id:"rocket",cost:150,requires:7}];
 export function dayKey(d=new Date()){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
@@ -40,7 +41,7 @@ export function validateState(data){
  if(p.ledger&&typeof p.ledger==="object")for(const [k,v]of Object.entries(p.ledger))if(k.length<140&&v===true&&!["__proto__","constructor","prototype"].includes(k))d.ledger[k]=true;
  for(const a of TABLES)d.concept[a]=p.concept?.[a]===true;d.moods=Array.isArray(p.moods)?p.moods.filter(m=>validDay(m.day)&&["easy","okay","hard"].includes(m.value)).slice(-1000):[];
  d.missions=Array.isArray(p.missions)?p.missions.filter(m=>typeof m.id==="string"&&m.id.length<120&&TABLES.includes(m.a)&&validDay(m.day)&&["learn","review","bonus"].includes(m.mode)&&Number.isInteger(m.correct)&&Number.isInteger(m.total)&&m.correct>=0&&m.correct<=m.total&&m.total<=20).slice(-2000).map(m=>({id:m.id,a:m.a,day:m.day,mode:m.mode,correct:m.correct,total:m.total})):[];
- if(p.challenge!==undefined)d.challenge=validateChallenge(p.challenge);
+ if(p.challenge!==undefined)d.challenge=validateChallenge(p.challenge);if(p.world!==undefined)d.world=cleanWorld(p.world);
  });return out;
 }
 export function tableReady(p,a){const s=tableSummary(p,a);return s.independent>=8&&s.applied;}
