@@ -1,3 +1,4 @@
+import {renderChallenge} from "./challenge-ui.mjs";
 import {TABLES,ITEMS,tableSummary,factStatus,stats} from "./engine.mjs";
 import {landscape} from "./art.mjs";
 import {adventure,workshop} from "./adventure.mjs";
@@ -30,5 +31,5 @@ export function renderUI(c){
  if(m.type==="pin")body=`<h2>${t(state.pin?"pinEnter":"pinCreate")}</h2><p class="muted">${t(state.pin?"pinPrompt":"pinText")}</p><label class="sr-only" for="parent-pin">${t("pinEnter")}</label><input id="parent-pin" type="password" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="••••">${button(state.pin?"pinButton":"pinSet","pin","primary wide")}<p class="footnote">${t("localPin")}</p>`+`<div class="family-shortcut"><a href="?parents=1">${t("familyButton")}</a></div>`;
  if(m.type==="install")body=`<h2>${t("installTitle")}</h2><p>${t("installText")}</p><p class="footnote">${t("installNote")}</p>`;
  return `<div class="modal-backdrop"><section class="modal" role="dialog" aria-modal="true" aria-label="${t(m.type==='pin'?'parents':m.type==='install'?'install':m.type==='edit'?'edit':'who')}">${body}<div class="actions">${button("close","close","ghost wide")}</div></section></div>`;}
- return `<div class="shell">${head}${c.updateAvailable?`<div class="update-banner" role="status"><span>${t("appUpdate")}</span><button data-action="update-app">${t("updateNow")}</button></div>`:""}${c.storageHealthy?"":`<div class="storage-warning" role="alert">${t("storageError")}</div>`}<main id="main">${view==="family"?familyView(c):view==="lesson"?`<div class="lesson">${lesson()}</div>`:view==="collection"?collection():view==="parents"?parents():home()}</main></div>${modal()}`;
+ return `<div class="shell">${head}${c.updateAvailable?`<div class="update-banner" role="status"><span>${t("appUpdate")}</span><button data-action="update-app">${t("updateNow")}</button></div>`:""}${c.storageHealthy?"":`<div class="storage-warning" role="alert">${t("storageError")}</div>`}<main id="main">${view==="family"?familyView(c):view==="lesson"?`<div class="lesson">${s?.challenge?renderChallenge(c):lesson()}</div>`:view==="collection"?collection():view==="parents"?parents():home()}</main></div>${modal()}`;
 }
