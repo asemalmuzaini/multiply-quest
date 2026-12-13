@@ -19,7 +19,7 @@ export function challengeExpected(q) {
   if (q.type === 'repair' && (!integer(q.claim, 0, 110) || q.claim === q.a * q.b)) throw Error('Invalid robot claim');
   return q.a * q.b;
 }
-const fields = q => Object.fromEntries(['type', 'a', 'b', 'c', 'd', 'extra', 'claim', 'theme'].filter(k => q[k] !== undefined).map(k => [k, q[k]]));
+const fields = q => Object.fromEntries(['type', 'a', 'b', 'c', 'd', 'extra', 'claim', 'theme','context'].filter(k => q[k] !== undefined).map(k => [k, q[k]]));
 export function challengeLevel(p) {
   const rounds = (p.challenge?.rounds || []).filter(round => round.complete !== false), last = rounds.at(-1);
   if (!last) return 7;
@@ -121,9 +121,11 @@ export function questionClock(now = () => performance.now()) {
 }
 export function questionHistory(p) {
   const challengeIds = new Set((p.challenge?.rounds || []).map(round => round.id));
-  const regular = p.events.filter(q => !q.challengeRound || !challengeIds.has(q.challengeRound)).map(q => ({...q, type: q.kind === 'missing' ? 'factor' : q.kind === 'story' ? 'plainStory' : q.kind === 'model' ? 'model' : 'product', helped: !q.independent, source: 'table'}));
+  const guided=(p.guide?.routes||[]).filter(r=>!challengeIds.has(r.id)).flatMap(r=>r.answers.map(q=>({...q,day:day(new Date(q.at)),type:q.context==='groups'?'plainStory':q.type,source:'guided',guideMode:r.mode})));
+  const guidedIds=new Set(guided.map(q=>q.id));
+  const regular = p.events.filter(q => !guidedIds.has(q.id)&&(!q.challengeRound || !challengeIds.has(q.challengeRound))).map(q => ({...q, type:q.guideType|| (q.kind === 'missing' ? 'factor' : q.kind === 'story' ? 'plainStory' : q.kind === 'model' ? 'model' : 'product'), helped: !q.independent, source: 'table'}));
   const arena = (p.challenge?.rounds || []).flatMap(round => round.answers.map(q => ({...q, day: round.day, independent: !q.helped, level: round.level, expected: challengeExpected(q), correct: q.answer === challengeExpected(q), source: 'challenge'})));
-  return [...regular, ...arena].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  return [...regular,...guided, ...arena].reverse().sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 export function median(values) { const a = [...values].sort((x, y) => x - y), m = Math.floor(a.length / 2); return a.length ? (a[m] + a[Math.floor((a.length - 1) / 2)]) / 2 : null; }
 export function timingSummary(p) {
@@ -131,7 +133,7 @@ export function timingSummary(p) {
   for (const q of answers) {
     const key = `${q.a}×${q.b}:${q.type}`;
     if (!grouped.has(key)) grouped.set(key, {a: q.a, b: q.b, type: q.type, times: [], wrong: 0, helped: 0});
-    const group = grouped.get(key); group.times.push(q.elapsedMs); group.wrong += !q.correct; group.helped += !!q.helped;
+    const group = grouped.get(key); group.times.push(q.elapsedMs); group.wrong += !q.correct&&!q.skipped; group.helped += !!q.helped&&!q.skipped;
   }
   return {answers, medianMs: median(answers.map(q => q.elapsedMs)), groups: [...grouped.values()].map(g => ({...g, medianMs: median(g.times), maxMs: Math.max(...g.times), attempts: g.times.length})).sort((a, b) => b.wrong - a.wrong || b.helped - a.helped || b.medianMs - a.medianMs).slice(0, 6)};
 }

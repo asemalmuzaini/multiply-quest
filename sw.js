@@ -1,6 +1,6 @@
-const RELEASE="2.2.0";
+const RELEASE="2.3.1";
 const CACHE="multiply-quest-"+RELEASE+"-"+new URL(self.registration.scope).pathname;
-const ASSETS=["./","./index.html","./app.js","./ui.mjs","./art.mjs","./strings.mjs","./quest-strings.mjs","./engine.mjs","./challenge.mjs","./challenge-ui.mjs","./challenge.css","./world.mjs","./world-ui.mjs","./learning-motion.mjs","./world.css","./styles.css","./quest.css","./adventure.mjs","./village.mjs","./strategies.mjs","./parent-ui.mjs","./sync.mjs","./cloud-config.json","./icon.svg","./manifest.webmanifest","./apple-touch-icon-180.png","./icon-192.png","./icon-512.png"];
+const ASSETS=["./","./index.html","./app.js","./ui.mjs","./art.mjs","./strings.mjs","./quest-strings.mjs","./engine.mjs","./daily.mjs","./daily-ui.mjs","./daily-runtime.mjs","./daily.css","./challenge.mjs","./challenge-ui.mjs","./challenge.css","./world.mjs","./world-ui.mjs","./learning-motion.mjs","./world.css","./styles.css","./quest.css","./adventure.mjs","./village.mjs","./strategies.mjs","./parent-ui.mjs","./sync.mjs","./cloud-config.json","./icon.svg","./manifest.webmanifest","./apple-touch-icon-180.png","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(url=>new Request(url,{cache:"reload"}))))));
 self.addEventListener("activate",event=>event.waitUntil(self.clients.claim()));
 self.addEventListener("fetch",event=>{

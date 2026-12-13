@@ -1,6 +1,6 @@
 # Multiply Quest
 
-English and Arabic multiplication adventures for iPad. Light nine table beacons (2-10), complete short mixed quests and build a permanent island village. Includes equal groups, memory returns, practical stories and honest independent/later-day progress. Sky Gate adds 10-question mixed challenges starting at difficulty 7/10, adaptive levels, independent stars and parent-only active question timing. Animated clues explain the actual question in four controllable steps. Rescue, space and bridge missions, a learning companion and a customisable village work offline.
+English and Arabic multiplication adventures for iPad. One daily path starts with a calm placement check, then guides each child through memory returns, interactive learning, practice and readiness-matched challenges. Incorrect, clue-assisted and unusually slow answers return with spacing, alongside familiar easy facts. Parent-only timing and review reasons help adults follow progress. Animated clues, rescue/space/bridge actions, a learning companion and a permanent customisable village work offline.
 
 Open the published GitHub Pages URL in Safari, use Share > Add to Home Screen, and enable Open as Web App when offered. Wait for the offline-ready message before testing a launch with Wi-Fi off. No ChatGPT or GitHub login is built into the game.
 
