@@ -3,10 +3,15 @@ import {challengeExpected, questionHistory, median} from './challenge.mjs';
 export const LEARNING_ORDER = [2,10,5,4,8,3,6,9,7];
 const MODES = ['placement','review','learn','practice','challenge'];
 const TYPES = ['product','factor','divide','story','repair','sum','difference'];
+const PLACEMENT_PROBES = [
+  {a:4,b:1},{a:5,b:10},{a:2,b:2},{a:2,b:5},{a:3,b:2},{a:5,b:4},
+  {a:4,b:6},{a:8,b:7},{a:6,b:8},{a:9,b:7},{a:7,b:6}
+];
 const dateKey = d => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const dateOK = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
 const nextDay = s => { const d=new Date(s+'T12:00:00'); d.setDate(d.getDate()+1); return dateKey(d); };
 const basic = q => ['product','factor','divide','plainStory'].includes(q.type);
+const warmupFact = q => q.b===1||q.a===10||q.b===10;
 export const familyKey = q => [Math.min(q.a,q.b),Math.max(q.a,q.b)].join('x');
 export const reviewKey = q => JSON.stringify([q.type,q.a,q.b,q.c??null,q.d??null,q.extra??null,q.claim??null,q.context||'']);
 const asQuestion = q => ({type:q.type==='plainStory'?'product':q.type,a:q.a,b:q.b,...Object.fromEntries(['c','d','extra','claim','context','theme'].filter(k=>q[k]!==undefined).map(k=>[k,q[k]])),...(q.type==='plainStory'?{context:'groups'}:{})});
@@ -33,7 +38,7 @@ export function reviewItems(p,now=new Date()) {
     if(after.some(q=>(q.day||String(q.at).slice(0,10))>problemDay))continue;
     const returning=after.length>0, due=returning?nextDay(problemDay):problemDay;
     const reason=returning?'return':problem.skipped?'notyet':!problem.correct?'error':problem.helped?'help':'time';
-    out.push({question:asQuestion(problem),reason,due,ready:due<=today,elapsedMs:problem.elapsedMs,thresholdMs:threshold,attempts:entries.length,priority:reason==='error'?4:['help','notyet'].includes(reason)?3:reason==='time'?2:1});
+    out.push({question:asQuestion(problem),reason,due,ready:due<=today,elapsedMs:problem.elapsedMs,thresholdMs:threshold,attempts:entries.length,fromPlacement:entries.every(q=>q.guideMode==='placement'),priority:reason==='error'?4:['help','notyet'].includes(reason)?3:reason==='time'?2:1});
   }
   return out.sort((a,b)=>Number(b.ready)-Number(a.ready)||b.priority-a.priority||LEARNING_ORDER.indexOf(a.question.a)-LEARNING_ORDER.indexOf(b.question.a)||a.due.localeCompare(b.due));
 }
@@ -44,8 +49,16 @@ export function knownFacts(p) {
 }
 const guide = p => p.guide||{version:1,placedAt:null,routes:[]};
 const todayRoutes = (p,now) => guide(p).routes.filter(r=>r.complete&&r.completedDay===dateKey(now));
+function availableReviews(p,now,known=knownFacts(p)) {
+  const ready=reviewItems(p,now).filter(item=>item.ready);
+  if(known.filter(q=>!warmupFact(q)).length>=4)return ready;
+  // Placement probes form a starting estimate. Delay harder misses until other facts are established.
+  const placement=ready.filter(({fromPlacement,question:q})=>fromPlacement&&Math.max(q.a,q.b)<=5);
+  placement.sort((a,b)=>a.question.a*a.question.b-b.question.a*b.question.b);
+  return [...ready.filter(item=>!item.fromPlacement),...placement];
+}
 function morningQuestions(p,now) {
-  const today=dateKey(now),items=reviewItems(p,now).filter(x=>x.ready&&(x.due<today||x.reason==='return')).map(x=>({...x.question,reason:x.reason==='return'?'return':x.reason}));
+  const today=dateKey(now),items=availableReviews(p,now).filter(x=>x.due<today||x.reason==='return').map(x=>({...x.question,reason:x.reason}));
   items.push(...Object.values(p.facts||{}).filter(f=>f.successDays?.length&&f.due<=today).map(f=>({type:'product',a:f.a,b:f.b,reason:'return'})));
   const seen=new Set();return items.filter(q=>{const k=reviewKey(q);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,4);
 }
@@ -60,19 +73,23 @@ export function dailyPlan(p,now=new Date()) {
   const g=guide(p), active=g.routes.find(r=>!r.complete);
   if(active)return {mode:active.mode,route:active,resume:true};
   if(!g.placedAt)return {mode:'placement'};
-  const today=todayRoutes(p,now);
-  if(!today.some(r=>['review','learn','practice','challenge'].includes(r.mode))&&morningQuestions(p,now).length)return {mode:'review'};
+  const today=todayRoutes(p,now),date=dateKey(now);
+  if(!today.some(r=>r.mode==='review'||(r.day===date&&['learn','practice'].includes(r.mode)))&&morningQuestions(p,now).length)return {mode:'review'};
   if(!today.some(r=>r.mode==='learn'))return {mode:'learn'};
   if(!today.some(r=>r.mode==='practice'))return {mode:'practice'};
   if(practiceReady(p,now)&&!today.some(r=>r.mode==='challenge'))return {mode:'challenge'};
   return {mode:'done',challengeReady:practiceReady(p,now)};
 }
+export function missionReady(p,now=new Date()) {
+  return practiceReady(p,now)&&dailyPlan(p,now).mode!=='review';
+}
 export function focusFacts(p,now=new Date()) {
   const targets=[], seen=new Set(), add=q=>{if(!seen.has(familyKey(q))){seen.add(familyKey(q));targets.push({a:q.a,b:q.b});}};
-  for(const item of reviewItems(p,now).filter(x=>x.ready)){add(item.question);if(targets.length===2)return targets;}
   const known=knownFacts(p), knownKeys=new Set(known.map(familyKey));
-  const order=known.length>=8?[6,7,8,9,3,4,5,2,10]:targets.length?[targets[0].a,...LEARNING_ORDER]:LEARNING_ORDER;
-  for(const a of order)for(const b of (known.length>=8?[7,8,6,9,4,3,2,5,10,1]:[2,5,3,4,6,7,8,9,10,1])){
+  for(const item of availableReviews(p,now,known)){add(item.question);if(targets.length===2)return targets;}
+  const strong=known.filter(q=>!warmupFact(q)).length>=8;
+  const order=strong?[6,7,8,9,3,4,5,2,10]:targets.length?[targets[0].a,...LEARNING_ORDER]:LEARNING_ORDER;
+  for(const a of order)for(const b of (strong?[7,8,6,9,4,3,2,5,10,1]:[2,5,3,4,6,7,8,9,10,1])){
     const q={a,b};if(!knownKeys.has(familyKey(q)))add(q);if(targets.length===2)return targets;
   }
   const existing=Object.values(p.facts||{}).filter(f=>f.due<=dateKey(now)&&f.successDays?.length);
@@ -83,7 +100,7 @@ export function focusFacts(p,now=new Date()) {
 function practiceQuestions(p,now) {
   const g=guide(p),learn=[...g.routes].reverse().find(r=>r.mode==='learn'&&r.complete&&r.completedDay===dateKey(now));
   const targets=learn?.questions||focusFacts(p,now).map(q=>({...q,type:'product'}));
-  const reviews=reviewItems(p,now).filter(x=>x.ready).slice(0,2).map(x=>({...x.question,reason:x.reason}));
+  const reviews=availableReviews(p,now).slice(0,2).map(x=>({...x.question,reason:x.reason}));
   const first=reviews[0]||{...targets[0],type:'product'}, second=reviews.find(q=>familyKey(q)!==familyKey(first))||{...(targets.find(q=>familyKey(q)!==familyKey(first))||targets[1]||{a:2,b:5}),type:'product'};
   const dayNumber=Math.floor(now.getTime()/86400000);
   const targetKeys=[familyKey(first),familyKey(second)];
@@ -119,11 +136,18 @@ export function startDailyRoute(p,{now=new Date(),id,theme='rescue',mode=null,le
   if(typeof id!=='string'||!id||id.length>100)throw Error('A route ID is required');
   p.guide??={version:1,placedAt:null,routes:[]};
   const plan=dailyPlan(p,now);if(plan.route)return plan.route;
-  const selected=mode||plan.mode;if(!MODES.includes(selected))return null;
+  const selected=mode==='challenge'&&plan.mode==='review'?'review':mode||plan.mode;if(!MODES.includes(selected))return null;
   if(selected==='challenge'&&!practiceReady(p,now))throw Error('Practice comes before this challenge');
   let questions;
-  if(selected==='placement')questions=[{a:4,b:1},{a:5,b:10},...[{a:2,b:7},{a:10,b:6},{a:5,b:8},{a:4,b:6},{a:8,b:7},{a:3,b:6},{a:6,b:8},{a:9,b:7},{a:7,b:6}]].map(q=>({...q,type:'product'}));
-  else if(selected==='review')questions=[...morningQuestions(p,now),{type:'product',a:4,b:1,reason:'warmup'},{type:'product',a:5,b:10,reason:'warmup'}];
+  if(selected==='placement')questions=PLACEMENT_PROBES.map(q=>({...q,type:'product'}));
+  else if(selected==='review'){
+    questions=morningQuestions(p,now);
+    const returningFamilies=new Set(questions.map(familyKey));
+    for(const [b,choices] of [[1,[4,2,3,6,5]],[10,[5,2,3,10,4]]]){
+      const a=choices.find(candidate=>!returningFamilies.has(familyKey({a:candidate,b})));
+      questions.push({type:'product',a,b,reason:'warmup'});
+    }
+  }
   else if(selected==='learn')questions=focusFacts(p,now).map(q=>({...q,type:'product'}));
   else if(selected==='practice')questions=practiceQuestions(p,now);
   else questions=guidedChallenge(p,level,theme,now).questions;

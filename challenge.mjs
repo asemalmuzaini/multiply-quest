@@ -1,4 +1,5 @@
-export const CHALLENGE_LEVELS = [5, 7, 9];
+export const SELECTABLE_CHALLENGE_LEVELS = [5, 7];
+export const CHALLENGE_LEVELS = [...SELECTABLE_CHALLENGE_LEVELS, 9];
 const types = ['product', 'factor', 'divide', 'story', 'repair', 'sum', 'difference'];
 const day = now => [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
 const integer = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
@@ -21,14 +22,15 @@ export function challengeExpected(q) {
 }
 const fields = q => Object.fromEntries(['type', 'a', 'b', 'c', 'd', 'extra', 'claim', 'theme','context'].filter(k => q[k] !== undefined).map(k => [k, q[k]]));
 export function challengeLevel(p) {
+  const [lowest, highest] = SELECTABLE_CHALLENGE_LEVELS;
   const rounds = (p.challenge?.rounds || []).filter(round => round.complete !== false), last = rounds.at(-1);
-  if (!last) return 7;
+  if (!last) return highest;
   const pair = rounds.slice(-2), scores = pair.map(round => challengeScore(round).independent);
   if (pair.length === 2 && pair.every(round => round.level === last.level)) {
-    if (scores.every(score => score >= 9)) return Math.min(9, last.level + 2);
-    if (scores.every(score => score <= 4)) return Math.max(5, last.level - 2);
+    if (scores.every(score => score >= 9)) return highest;
+    if (scores.every(score => score <= 4)) return Math.max(lowest, last.level - 2);
   }
-  return last.level;
+  return Math.min(highest, last.level);
 }
 function shuffled(items, rng) {
   const out = [...items];
